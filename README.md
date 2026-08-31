@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# JobPilot
 
-## Getting Started
+Plataforma de empregabilidade assistida por IA: perfil profissional, radar de vagas com match explicável,
+adaptação de currículo com score ATS, candidaturas, simulação de entrevistas, insights e plano de desenvolvimento.
 
-First, run the development server:
+## Stack
+
+- Next.js 15 (App Router, Server Actions) + React 19 + TypeScript
+- PostgreSQL + Prisma
+- Tailwind CSS v4, Recharts, Sonner, lucide-react
+- Camada de IA plugável: OpenAI opcional, com analisadores determinísticos locais como fallback
+
+## Como rodar
 
 ```bash
+cp .env.example .env          # ajuste DATABASE_URL e AUTH_SECRET
+npm install
+npx prisma migrate deploy     # ou `npx prisma migrate dev` em desenvolvimento
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Dados de demonstração (conta `demo@jobpilot.app` / `jobpilot123`, vagas fictícias marcadas como `isDemo`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run db:seed
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Scripts: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`, `npm run db:seed`.
 
-## Learn More
+## IA
 
-To learn more about Next.js, take a look at the following resources:
+`OPENAI_API_KEY` é opcional. Com a chave, análises de perfil, vagas, currículo, entrevistas e advisor usam o modelo
+configurado em `OPENAI_MODEL`. Sem a chave — ou se a chamada falhar — o sistema usa analisadores determinísticos locais
+e sinaliza a origem (`llm` ou `deterministic`) no resultado. Em nenhum caso a IA inventa experiências, empresas,
+tecnologias, certificados ou números: ela só reorganiza dados reais do perfil, e requisitos não atendidos aparecem como
+observações, nunca como fatos no currículo.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Fontes de vagas
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Apenas APIs públicas e oficiais, configuráveis em `/settings`:
 
-## Deploy on Vercel
+- Greenhouse Job Board API (`https://boards-api.greenhouse.io/v1/boards/{board}/jobs`)
+- Remotive API (`https://remotive.com/api/remote-jobs`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Também é possível cadastrar vagas manualmente. Não há scraping de sites protegidos.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Match
+
+`src/lib/match/engine.ts` calcula um score 0–100 a partir de dimensões ponderadas (formação, experiência, senioridade,
+tecnologias obrigatórias e desejáveis, localização, modalidade, salário, idioma e palavras-chave), retornando skills
+correspondentes, lacunas e uma recomendação (`HIGHLY_RECOMMENDED`, `RECOMMENDED`, `EVALUATE`, `LOW_FIT`).
+
+## Estrutura
+
+```
+prisma/schema.prisma      modelo de dados completo
+src/app/(app)             áreas autenticadas (dashboard, jobs, resumes, applications, interviews, insights, ...)
+src/app/actions           Server Actions de persistência
+src/lib/ai                AIService, provider OpenAI e fallback determinístico
+src/lib/integrations      conectores oficiais de vagas
+src/lib/match             engine de compatibilidade
+```
